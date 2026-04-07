@@ -155,13 +155,13 @@ class MultimodalProcessor:
         sync_stats = self.synchronizer.get_sync_statistics()
 
         return {
-            "avg_latency_ms": avg_latency,
-            "max_latency_ms": max_latency,
+            "avg_latency_ms": float(avg_latency),
+            "max_latency_ms": float(max_latency),
             "target_latency_ms": self.target_latency_ms,
             "latency_compliant": avg_latency < self.target_latency_ms,
-            "buffer_utilization": buffer_stats["buffer_utilization"],
-            "frames_processed": buffer_stats["frames_processed"],
-            "synchronized_outputs": sync_stats["total_pairs"],
+            "buffer_utilization": buffer_stats.get("buffer_utilization", 0),
+            "frames_processed": buffer_stats.get("frames_processed", 0),
+            "synchronized_outputs": sync_stats.get("total_pairs", 0),
         }
 
     def reset(self) -> None:

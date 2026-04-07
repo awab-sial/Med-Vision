@@ -4,12 +4,18 @@ Streamlit Dashboard Application
 Main UI for Med-Vision system monitoring and interaction.
 """
 
+import sys
+from pathlib import Path
+
+# Add project root to Python path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
 import streamlit as st
 import cv2
 import numpy as np
 from datetime import datetime
 import logging
-from pathlib import Path
 
 from src import (
     MultimodalProcessor,
@@ -95,37 +101,40 @@ def render_performance_metrics():
     """Render performance metrics."""
     st.subheader("📊 System Performance Metrics")
 
-    processor = st.session_state.processor
-    metrics = processor.get_performance_metrics()
+    try:
+        processor = st.session_state.processor
+        metrics = processor.get_performance_metrics()
 
-    col1, col2, col3, col4 = st.columns(4)
+        col1, col2, col3, col4 = st.columns(4)
 
-    with col1:
-        status = "✅ PASS" if metrics["latency_compliant"] else "⚠️ WARN"
-        st.metric(
-            "Avg Latency",
-            f"{metrics['avg_latency_ms']:.2f}ms",
-            f"Target: {metrics['target_latency_ms']:.0f}ms",
-        )
+        with col1:
+            st.metric(
+                "Avg Latency",
+                f"{metrics.get('avg_latency_ms', 0):.2f}ms",
+                f"Target: {metrics.get('target_latency_ms', 200):.0f}ms",
+            )
 
-    with col2:
-        st.metric(
-            "Max Latency",
-            f"{metrics['max_latency_ms']:.2f}ms",
-        )
+        with col2:
+            st.metric(
+                "Max Latency",
+                f"{metrics.get('max_latency_ms', 0):.2f}ms",
+            )
 
-    with col3:
-        buffer_pct = metrics["buffer_utilization"] * 100
-        st.metric(
-            "Buffer Utilization",
-            f"{buffer_pct:.1f}%",
-        )
+        with col3:
+            buffer_pct = metrics.get("buffer_utilization", 0) * 100
+            st.metric(
+                "Buffer Utilization",
+                f"{buffer_pct:.1f}%",
+            )
 
-    with col4:
-        st.metric(
-            "Frames Processed",
-            f"{metrics['frames_processed']}",
-        )
+        with col4:
+            st.metric(
+                "Frames Processed",
+                f"{metrics.get('frames_processed', 0)}",
+            )
+    except Exception as e:
+        st.error(f"Error rendering metrics: {e}")
+        logger.error(f"Metrics rendering error: {e}")
 
 
 def render_patient_section():
@@ -137,29 +146,33 @@ def render_patient_section():
     with tab1:
         search_query = st.text_input("Search by name or ID")
         if search_query:
-            results = st.session_state.db_manager.search_patients(search_query)
-            if results:
-                st.success(f"Found {len(results)} patient(s)")
-                for patient in results:
-                    with st.expander(f"{patient['first_name']} {patient['last_name']} (ID: {patient['patient_id']})"):
-                        col1, col2 = st.columns(2)
-                        with col1:
-                            st.write(f"**DOB:** {patient.get('date_of_birth', 'N/A')}")
-                            st.write(f"**Gender:** {patient.get('gender', 'N/A')}")
-                        with col2:
-                            st.write(f"**Blood Type:** {patient.get('blood_type', 'N/A')}")
+            try:
+                results = st.session_state.db_manager.search_patients(search_query)
+                if results:
+                    st.success(f"Found {len(results)} patient(s)")
+                    for patient in results:
+                        with st.expander(f"{patient['first_name']} {patient['last_name']} (ID: {patient['patient_id']})"):
+                            col1, col2 = st.columns(2)
+                            with col1:
+                                st.write(f"**DOB:** {patient.get('date_of_birth', 'N/A')}")
+                                st.write(f"**Gender:** {patient.get('gender', 'N/A')}")
+                            with col2:
+                                st.write(f"**Blood Type:** {patient.get('blood_type', 'N/A')}")
 
-                        # Show medical history
-                        if st.button(f"View History", key=f"view_{patient['patient_id']}"):
-                            history = st.session_state.db_manager.get_patient_history(
-                                patient["patient_id"]
-                            )
-                            if history:
-                                st.write("**Medical History:**")
-                                for record in history:
-                                    st.write(f"- {record['diagnosis']}")
-            else:
-                st.info("No patients found")
+                            # Show medical history
+                            if st.button(f"View History", key=f"view_{patient['patient_id']}"):
+                                history = st.session_state.db_manager.get_patient_history(
+                                    patient["patient_id"]
+                                )
+                                if history:
+                                    st.write("**Medical History:**")
+                                    for record in history:
+                                        st.write(f"- {record['diagnosis']}")
+                else:
+                    st.info("No patients found")
+            except Exception as e:
+                st.error(f"Error searching patients: {e}")
+                logger.error(f"Patient search error: {e}")
 
     with tab2:
         col1, col2 = st.columns(2)
@@ -177,18 +190,22 @@ def render_patient_section():
 
         if st.button("Add Patient"):
             if patient_id and first_name and last_name:
-                success = st.session_state.db_manager.add_patient(
-                    patient_id=patient_id,
-                    first_name=first_name,
-                    last_name=last_name,
-                    date_of_birth=str(dob) if dob else None,
-                    gender=gender,
-                    blood_type=blood_type,
-                )
-                if success:
-                    st.success(f"Patient {patient_id} added successfully!")
-                else:
-                    st.error("Failed to add patient (may already exist)")
+                try:
+                    success = st.session_state.db_manager.add_patient(
+                        patient_id=patient_id,
+                        first_name=first_name,
+                        last_name=last_name,
+                        date_of_birth=str(dob) if dob else None,
+                        gender=gender,
+                        blood_type=blood_type,
+                    )
+                    if success:
+                        st.success(f"Patient {patient_id} added successfully!")
+                    else:
+                        st.error("Failed to add patient (may already exist)")
+                except Exception as e:
+                    st.error(f"Error adding patient: {e}")
+                    logger.error(f"Add patient error: {e}")
             else:
                 st.error("Please fill required fields")
 
@@ -201,17 +218,21 @@ def render_patient_section():
             notes = st.text_area("Additional Notes")
 
             if st.button("Add Medical History"):
-                success = st.session_state.db_manager.add_medical_history(
-                    patient_id=patient_id,
-                    diagnosis=diagnosis,
-                    treatment=treatment,
-                    medications=medications,
-                    notes=notes,
-                )
-                if success:
-                    st.success("Medical history added!")
-                else:
-                    st.error("Failed to add medical history")
+                try:
+                    success = st.session_state.db_manager.add_medical_history(
+                        patient_id=patient_id,
+                        diagnosis=diagnosis,
+                        treatment=treatment,
+                        medications=medications,
+                        notes=notes,
+                    )
+                    if success:
+                        st.success("Medical history added!")
+                    else:
+                        st.error("Failed to add medical history")
+                except Exception as e:
+                    st.error(f"Error adding medical history: {e}")
+                    logger.error(f"Add history error: {e}")
 
 
 def render_rag_section():
@@ -223,23 +244,31 @@ def render_rag_section():
     if patient_id:
         if st.button("Build Knowledge Base"):
             with st.spinner("Building corpus..."):
-                success = st.session_state.rag_retriever.build_corpus(patient_id)
-                if success:
-                    st.success("Knowledge base built!")
-                else:
-                    st.error("Failed to build knowledge base")
+                try:
+                    success = st.session_state.rag_retriever.build_corpus(patient_id)
+                    if success:
+                        st.success("Knowledge base built!")
+                    else:
+                        st.error("Failed to build knowledge base")
+                except Exception as e:
+                    st.error(f"Error building corpus: {e}")
+                    logger.error(f"Corpus build error: {e}")
 
         query = st.text_area("Enter clinical query")
         if query and st.button("Retrieve Context"):
-            results = st.session_state.rag_retriever.retrieve(query)
-            if results:
-                st.success(f"Retrieved {len(results)} relevant documents")
-                for i, result in enumerate(results):
-                    with st.expander(f"Document {i+1} (Score: {result['score']:.3f})"):
-                        st.write(f"**Type:** {result['source']['type']}")
-                        st.write(f"**Content:** {result['text']}")
-            else:
-                st.info("No relevant documents found")
+            try:
+                results = st.session_state.rag_retriever.retrieve(query)
+                if results:
+                    st.success(f"Retrieved {len(results)} relevant documents")
+                    for i, result in enumerate(results):
+                        with st.expander(f"Document {i+1} (Score: {result['score']:.3f})"):
+                            st.write(f"**Type:** {result['source']['type']}")
+                            st.write(f"**Content:** {result['text']}")
+                else:
+                    st.info("No relevant documents found")
+            except Exception as e:
+                st.error(f"Error retrieving context: {e}")
+                logger.error(f"Retrieval error: {e}")
 
 
 def render_vision_section():
